@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          WORKDIR=$(mktemp -d)
+          WORKDIR=$(mktemp -d -p "$RUNNER_TEMP")
           SSH_INSTEADOF_KEY="url.https://x-access-token:${TOKEN}@github.com/.insteadOf"
           cleanup() {
             git config --global --unset "$SSH_INSTEADOF_KEY" "git@github.com:" 2>/dev/null || true

@@ -108,7 +108,7 @@ jobs:
             exit 0
           fi
 
-          WORKDIR=$(mktemp -d)
+          WORKDIR=$(mktemp -d -p "$RUNNER_TEMP")
           trap 'rm -rf "$WORKDIR"' EXIT
 
           echo "Recreating ${STAGING_BRANCH} from ${BASE_BRANCH} (${BASE_SHA}) in ${REPO_FULL}..."
