@@ -1,0 +1,68 @@
+name: Reusable update submodule pointer workflow
+
+on:
+  workflow_call:
+    inputs:
+      submodule:
+        description: 'Submodule path to update'
+        required: true
+        type: string
+      target_commit:
+        description: 'Commit to point the submodule at'
+        required: true
+        type: string
+      branch:
+        description: 'Parent branch to commit on'
+        required: true
+        type: string
+    secrets:
+      token:
+        description: 'Token for Read & Write'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  update-submodule:
+    runs-on:
+      - self-hosted
+      - sdk
+    timeout-minutes: 20
+    steps:
+      - name: Cleanup
+        run: |
+          sudo rm -rf ${{ github.workspace }}
+          mkdir -p ${{ github.workspace }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          token: ${{ secrets.token }}
+
+      - name: Update submodule, commit and push
+        env:
+          SUBMODULE: ${{ inputs.submodule }}
+          TARGET: ${{ inputs.target_commit }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          git config user.email dci@deepx.ai
+          git config user.name dx-ci
+          echo "Updating submodule: $SUBMODULE -> $TARGET on $BRANCH"
+          for i in $(seq 1 10); do
+            git fetch origin "$BRANCH"
+            git reset --hard "origin/$BRANCH"
+            git submodule update --init -- "$SUBMODULE"
+            (cd "$SUBMODULE" && git fetch origin "$TARGET" && git checkout --detach "$TARGET")
+            git add "$SUBMODULE"
+            if git diff --cached --quiet; then
+              echo "Already at $TARGET, nothing to commit."
+              exit 0
+            fi
+            git commit -m "ci($(date +%F)): Update $SUBMODULE"
+            git push origin "HEAD:$BRANCH" && exit 0
+            echo "Push rejected (attempt $i/10), retrying..."
+            sleep 5
+          done
+          echo "::error::Push failed after 10 attempts"
+          exit 1
